@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:">
+<title>Feladatok</title>
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+
+  <!-- címsor (húzható) -->
+  <header class="titlebar">
+    <div class="brand">
+      <span class="brand-mark"><i class="b1"></i><i class="b2"></i><i class="b3"></i></span>
+      <span class="brand-name">FELADATOK</span>
+    </div>
+    <div class="tb-center mono" id="clock">--:--</div>
+  </header>
+
+  <!-- frissítés sáv -->
+  <div class="upd-banner" id="updBanner" hidden>
+    <span class="upd-dot"></span>
+    <span class="mono upd-txt" id="updTxt">ÚJ VERZIÓ KÉSZ</span>
+    <span class="upd-notes" id="updNotes"></span>
+    <button class="add-btn upd-btn" id="updNow">FRISSÍTÉS MOST</button>
+    <button class="sb-x" id="updLater" title="Később (a következő újraindításkor frissül)">KÉSŐBB</button>
+  </div>
+
+  <!-- nap fejléc -->
+  <section class="dayhead">
+    <div class="date-block">
+      <button class="nav-btn drop-target" id="prevDay" title="Előző nap (←) – ide húzva előző napra kerül">◀</button>
+      <div class="date-big" id="dateBig" title="Kattints: ugrás egy adott napra">
+        <input type="date" id="jumpDate" class="jump-date" tabindex="-1">
+        <div class="dnum" id="dNum">15</div>
+        <div class="dtxt">
+          <div class="dmonth" id="dMonth">NOVEMBER</div>
+          <div class="dweek" id="dWeek">VASÁRNAP</div>
+        </div>
+        <div class="rel-tag mono" id="relTag">MA</div>
+      </div>
+      <button class="nav-btn drop-target" id="nextDay" title="Következő nap (→) – ide húzva következő napra kerül">▶</button>
+      <button class="ghost-btn mono" id="todayBtn" title="Ugrás mára (M)">MA</button>
+    </div>
+
+    <div class="head-right">
+      <div class="progress">
+        <div class="prog-num mono"><b id="progDone">0</b><span>/</span><span id="progAll">0</span></div>
+        <div class="prog-label mono">KÉSZ MA</div>
+        <div class="prog-bar" id="progBar"></div>
+      </div>
+      <button class="icon-btn" id="setBtn" title="Beállítások">
+        <svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" stroke="currentColor" stroke-width="2"/><rect x="14" y="4.5" width="4" height="5" fill="none" stroke="currentColor" stroke-width="2"/><rect x="8" y="14.5" width="4" height="5" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+      </button>
+    </div>
+  </section>
+
+
+  <!-- határidő radar -->
+  <section class="radar" id="radar" hidden>
+    <div class="radar-label mono"><span class="pulse"></span>HATÁRIDŐ RADAR</div>
+    <div class="radar-list" id="radarList"></div>
+  </section>
+
+  <!-- új feladat -->
+  <section class="composer" id="composer">
+    <div class="comp-main">
+      <span class="comp-plus">+</span>
+      <div class="spell-wrap"><div class="spell-mirror comp-input" aria-hidden="true"></div><input id="newTitle" class="comp-input" placeholder="Mit kell megcsinálni? (Enter)" autocomplete="off" spellcheck="false" maxlength="200"></div>
+    </div>
+    <div class="spell-bar" id="newSpellBar" hidden></div>
+    <div class="comp-row">
+      <div class="seg" id="catSeg">
+        <button data-cat="fo" class="on">FŐ FELADAT</button>
+        <button data-cat="napi">NAPI FELADAT</button>
+        <button data-cat="kiosztott">KIOSZTOTT MUNKA</button>
+      </div>
+      <input id="newAssignee" spellcheck="false" class="field small" placeholder="Kinek? / ki csinálja" list="assigneeList" hidden>
+      <div class="dl-group">
+        <span class="dl-label mono">HATÁRIDŐ</span>
+        <input type="date" id="newDlDate" class="field date">
+        <input type="time" id="newDlTime" class="field time">
+        <button class="chip-btn mono" data-quick="0">MA</button>
+        <button class="chip-btn mono" data-quick="1">HOLNAP</button>
+        <button class="chip-btn mono" data-quick="7">+1 HÉT</button>
+        <button class="chip-btn mono clear" id="dlClear" title="Határidő törlése">✕</button>
+      </div>
+      <button class="add-btn" id="addBtn">HOZZÁAD <span class="mono">↵</span></button>
+    </div>
+  </section>
+
+  <div class="past-banner mono" id="pastBanner" hidden>MÚLTBELI NAP · a be nem fejezett feladatok automatikusan átkerültek a következő napra</div>
+
+  <!-- tábla: 3 oszlop -->
+  <main class="board" id="board"></main>
+
+  <!-- húzás közbeni dokk -->
+  <div class="drag-dock" id="dragDock">
+    <div class="dock-zone" data-dock="tomorrow">→ HOLNAPRA</div>
+    <div class="dock-zone" data-dock="nextweek">⇥ JÖVŐ HÉTFŐRE</div>
+    <div class="dock-zone danger" data-dock="trash">✕ TÖRLÉS</div>
+  </div>
+</div>
+
+<!-- szerkesztés -->
+<div class="overlay modal-ov" id="editOverlay" hidden>
+  <div class="modal">
+    <div class="modal-head"><span class="mono" id="editKicker">FELADAT</span><button class="icon-btn" id="editClose">✕</button></div>
+    <div class="spell-wrap"><div class="spell-mirror field big" aria-hidden="true"></div><input id="eTitle" class="field big" placeholder="Feladat neve" maxlength="200" spellcheck="false"></div>
+    <div class="spell-bar in-modal" id="eTitleSpell" hidden></div>
+    <div class="seg" id="eCatSeg">
+      <button data-cat="fo">FŐ FELADAT</button>
+      <button data-cat="napi">NAPI FELADAT</button>
+      <button data-cat="kiosztott">KIOSZTOTT MUNKA</button>
+    </div>
+    <div class="grid2">
+      <label><span class="mono">NAP (ekkor csinálod)</span><input type="date" id="eDate" class="field"></label>
+      <label id="eAssWrap"><span class="mono">KINEK / KI CSINÁLJA</span><input id="eAssignee" class="field" list="assigneeList" placeholder="pl. Peti"></label>
+      <label><span class="mono">HATÁRIDŐ NAP</span><input type="date" id="eDlDate" class="field"></label>
+      <label><span class="mono">HATÁRIDŐ IDŐ (nem kötelező)</span><input type="time" id="eDlTime" class="field"></label>
+    </div>
+    <label><span class="mono">JEGYZET</span><textarea id="eNote" class="field" rows="3" placeholder="Részletek, linkek…" spellcheck="false"></textarea></label>
+    <div class="spell-bar in-modal" id="eNoteSpell" hidden></div>
+    <div class="e-info mono" id="eInfo"></div>
+    <div class="modal-foot">
+      <button class="danger-btn" id="eDelete">TÖRLÉS</button>
+      <div class="spacer"></div>
+      <button class="ghost-btn" id="eCancel">MÉGSE</button>
+      <button class="add-btn" id="eSave">MENTÉS</button>
+    </div>
+  </div>
+</div>
+
+<!-- beállítások -->
+<div class="overlay modal-ov" id="setOverlay" hidden>
+  <div class="modal">
+    <div class="modal-head"><span class="mono">BEÁLLÍTÁSOK</span><button class="icon-btn" id="setClose">✕</button></div>
+    <div class="set-sec">
+      <div class="set-title">Szóljon a határidő előtt</div>
+      <div class="set-sub">Windows értesítés jön, akkor is, ha az ablak be van zárva (az app a tálcán fut).</div>
+      <div class="toggles">
+        <label class="tg"><input type="checkbox" data-rem="d1"><span>1 nappal előtte</span></label>
+        <label class="tg"><input type="checkbox" data-rem="h3"><span>3 órával előtte</span></label>
+        <label class="tg"><input type="checkbox" data-rem="h1"><span>1 órával előtte</span></label>
+        <label class="tg"><input type="checkbox" data-rem="m15"><span>15 perccel előtte</span></label>
+      </div>
+      <div class="set-sub dim">Csak dátumos határidőnél: előző nap 9:00-kor és aznap 9:00-kor szól. Lejáratkor mindig szól.</div>
+    </div>
+    <div class="set-sec">
+      <div class="set-title">Működés</div>
+      <label class="tg"><input type="checkbox" id="sTray"><span>Bezáráskor a tálcára kerüljön (így tud szólni)</span></label>
+      <label class="tg"><input type="checkbox" id="sAuto"><span>Induljon a Windows-szal</span></label>
+      <label class="tg"><input type="checkbox" id="sShowAuto"><span>Windows indulásakor az ablak is jelenjen meg (kikapcsolva csak a tálcán fut)</span></label>
+    </div>
+    <div class="set-sec">
+      <div class="set-title">Magyar helyesírás</div>
+      <div class="set-sub">Offline magyar szótár (Hunspell / Magyar Ispell). Aláhúzza az elírásokat, javítást ajánl, és a gyakori hibákra (külön-egybeírás, vessző a „hogy”, „mert”, „ami” elé…) is szól.</div>
+      <label class="tg"><input type="checkbox" id="sSpell"><span>Helyesírás-ellenőrzés</span></label>
+      <label class="tg"><input type="checkbox" id="sTips"><span>Segítő tippek (vessző, egybeírás, gyakori hibák)</span></label>
+      <label class="tg"><input type="checkbox" id="sCap"><span>Nagy kezdőbetű automatikusan a feladat nevében</span></label>
+      <div class="set-sub dim" id="sWords"></div>
+    </div>
+    <div class="set-sec">
+      <div class="set-title">Adatok</div>
+      <div class="btn-row">
+        <button class="ghost-btn" id="sExport">EXPORT (.json)</button>
+        <button class="ghost-btn" id="sImport">IMPORT</button>
+        <button class="ghost-btn" id="sFolder">ADATMAPPA</button>
+      </div>
+    </div>
+    <div class="set-sec">
+      <div class="set-title">Verzió és frissítés</div>
+      <div class="set-sub">Az app magától frissül: indításkor és 2 óránként megnézi, van-e új verzió. Ha a tálcán fut, csendben frissít, különben szól.</div>
+      <div class="btn-row"><span class="mono ver-tag" id="sVer">v–</span><span class="set-sub" id="sUpd"></span><button class="ghost-btn" id="sCheck" style="margin-left:auto">FRISSÍTÉS KERESÉSE</button></div>
+    </div>
+    <div class="set-sec keys mono">
+      <div><kbd>←</kbd><kbd>→</kbd> napváltás</div><div><kbd>M</kbd> ma</div><div><kbd>Alt</kbd>+<kbd>J</kbd> mindet javít</div><div><kbd>N</kbd> / <kbd>Ctrl</kbd>+<kbd>N</kbd> új feladat</div><div><kbd>Esc</kbd> bezár</div>
+    </div>
+  </div>
+</div>
+
+<datalist id="assigneeList"></datalist>
+<div class="toasts" id="toasts"></div>
+
+<script src="renderer.js"></script>
+</body>
+</html>

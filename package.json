@@ -1,0 +1,85 @@
+{
+  "name": "feladatok",
+  "productName": "Feladatok",
+  "version": "1.2.0",
+  "description": "Napi feladatkezelő – Fő feladat / Napi feladat / Kiosztott munka",
+  "main": "main.js",
+  "author": "Bajdó",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "electron-updater": "^6.6.2",
+    "hunspell-asm": "4.0.2"
+  },
+  "devDependencies": {
+    "electron": "45.3.2",
+    "electron-builder": "^26.0.12",
+    "resedit": "^3.1.0"
+  },
+  "build": {
+    "appId": "hu.bajdo.feladatok",
+    "productName": "Feladatok",
+    "copyright": "© Bajdó",
+    "electronDist": "/home/claude/dl/electron-dist",
+    "electronVersion": "45.3.2",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "renderer.js",
+      "spell.js",
+      "index.html",
+      "styles.css",
+      "fonts.css",
+      "fonts/**",
+      "assets/**",
+      "package.json"
+    ],
+    "asarUnpack": [
+      "assets/dict/**"
+    ],
+    "afterPack": "./afterPack.cjs",
+    "electronLanguages": [
+      "hu",
+      "en-US"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": false,
+      "executableName": "Feladatok"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "allowElevation": false,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "Feladatok",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "uninstallDisplayName": "Feladatok",
+      "artifactName": "Feladatok-Setup.exe",
+      "language": "1038"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "BajdoTT-original",
+        "repo": "feladatok",
+        "releaseType": "release"
+      }
+    ]
+  }
+}
