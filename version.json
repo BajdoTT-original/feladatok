@@ -1,0 +1,16 @@
+{
+ "version": "1.2.0",
+ "runtime": "45.3.2",
+ "notes": "Első telepíthető verzió: automatikus frissítés, Windows-indítás, napi nézet, magyar helyesírás-ellenőrző",
+ "date": "2026-11-15T02:41:59.480Z",
+ "asar": {
+  "file": "app-1.2.0.asar",
+  "sha512": "lnJ4fDX2qn7+rsxLJh1XipstMMWNopEme1zTiGXf3PEjoYgOO+yplZi9JqbCmylumDsflW8W8wrKrezCO0H0NA==",
+  "size": 9590886
+ },
+ "installer": {
+  "file": "Feladatok-Setup.exe",
+  "sha512": "un40foIj4NW+TKwyW8ijD6bZuBpHfmFzsuUnjqV6iCoCS3+dcVYjLD9TMakRVDqPAjpRtKcv8QUft2rLtToMWw==",
+  "size": 104523001
+ }
+}
