@@ -3,8 +3,11 @@ const { app, BrowserWindow, Tray, Menu, ipcMain, Notification, nativeImage, shel
 const path = require('path');
 const fs = require('fs');
 const spell = require('./spell');
-let autoUpdater = null;
-try { ({ autoUpdater } = require('electron-updater')); } catch (_) { /* fejlesztői mód */ }
+const crypto = require('crypto');
+const ofs = require('original-fs');
+const { net } = require('electron');
+const APP_VERSION = require('./package.json').version;   // a ténylegesen futó app-csomag verziója
+const UPDATE_BASE = process.env.FELADATOK_UPDATE_BASE || 'https://raw.githubusercontent.com/BajdoTT-original/feladatok/updates/';
 
 const APP_ID = 'hu.bajdo.feladatok';
 const AUTOSTART_ARG = '--autostart';
@@ -194,7 +197,7 @@ function createWindow(show = true) {
   });
   win.removeMenu();
   win.loadFile(path.join(__dirname, 'index.html'));
-  win.once('ready-to-show', () => { if (show) { if (b?.maximized) win.maximize(); win.show(); } });
+  win.once('ready-to-show', () => { if (show) { if (b?.maximized) win.maximize(); win.show(); } markBootOk(); });
 
   const rememberBounds = () => {
     if (!win || win.isDestroyed() || win.isMinimized()) return;
@@ -270,43 +273,90 @@ function createShortcuts() {
 
 // ---------- automatikus frissítés (GitHub Releases) ----------
 let updateState = { status: 'idle' };
-function sendUpdate() { if (win && !win.isDestroyed()) win.webContents.send('update:state', { ...updateState, current: app.getVersion() }); }
-function installUpdate() {
+const UPD_DIR = () => path.join(app.getPath('userData'), 'app-update');
+const vcmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); } return 0; };
+function sendUpdate() { if (win && !win.isDestroyed()) win.webContents.send('update:state', { ...updateState, current: APP_VERSION }); }
+
+async function fetchBuf(url, onProgress) {
+  const res = await net.fetch(url + (url.includes('?') ? '&' : '?') + 't=' + Date.now(), { cache: 'no-store' });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const total = +res.headers.get('content-length') || 0;
+  const reader = res.body.getReader(); const chunks = []; let got = 0;
+  for (;;) { const { done, value } = await reader.read(); if (done) break; chunks.push(Buffer.from(value)); got += value.length; if (onProgress && total) onProgress(Math.round(got / total * 100)); }
+  return Buffer.concat(chunks);
+}
+const sha512 = buf => crypto.createHash('sha512').update(buf).digest('base64');
+
+let checking = false;
+async function checkUpdate() {
+  if (!app.isPackaged || checking || updateState.status === 'ready') return;
+  checking = true;
+  try {
+    updateState = { status: 'checking' }; sendUpdate();
+    const info = JSON.parse((await fetchBuf(UPDATE_BASE + 'version.json')).toString('utf8'));
+    if (!info.version || vcmp(info.version, APP_VERSION) <= 0) { updateState = { status: 'latest', checkedAt: Date.now() }; sendUpdate(); return; }
+    updateState = { status: 'downloading', version: info.version, progress: 0, notes: info.notes || '' }; sendUpdate();
+    const dir = UPD_DIR(); ofs.mkdirSync(dir, { recursive: true });
+    const needInstaller = info.runtime && info.runtime !== process.versions.electron;   // új Electron kell → teljes telepítő
+    const asset = needInstaller ? info.installer : info.asar;
+    const buf = await fetchBuf(UPDATE_BASE + asset.file, p => { updateState.progress = p; sendUpdate(); });
+    if (asset.sha512 && sha512(buf) !== asset.sha512) throw new Error('Sérült letöltés');
+    const target = path.join(dir, needInstaller ? `Feladatok-Setup-${info.version}.exe` : `app-${info.version}.asar`);
+    ofs.writeFileSync(target + '.tmp', buf); ofs.renameSync(target + '.tmp', target);
+    updateState = { status: 'ready', version: info.version, notes: info.notes || '', kind: needInstaller ? 'installer' : 'asar', file: target };
+    sendUpdate();
+    if (!win || win.isDestroyed() || !win.isVisible()) { applyUpdate(); return; }   // tálcán fut → csendben frissít
+    notify(`Új verzió kész: v${info.version}`, 'Az appban a „Frissítés most” gombbal azonnal, különben a következő indításkor frissül.');
+  } catch (e) {
+    updateState = { status: 'error', error: String(e?.message || e) }; sendUpdate();
+  } finally { checking = false; }
+}
+
+function activateAsar() {
+  // a következő indításkor a boot.js ezt a csomagot tölti be
+  const dir = UPD_DIR();
+  ofs.writeFileSync(path.join(dir, 'current.json'), JSON.stringify({ version: updateState.version, file: path.basename(updateState.file), ok: false, attempts: 0 }));
+}
+function applyUpdate() {
+  if (updateState.status !== 'ready') return;
   quitting = true;
-  // ha a tálcán futott, frissítés után is csak a tálcán induljon újra
   data.settings.startHiddenOnce = !win || win.isDestroyed() || !win.isVisible();
   saveData(true);
-  setImmediate(() => autoUpdater.quitAndInstall(true, true));
+  if (updateState.kind === 'installer') {
+    require('child_process').spawn(updateState.file, ['/S', '--force-run'], { detached: true, stdio: 'ignore' }).unref();
+    app.quit();
+  } else {
+    activateAsar();
+    app.relaunch(); app.exit(0);
+  }
 }
+function markBootOk() {
+  // sikeres indulás → a letöltött csomag megbízható; régi csomagok takarítása
+  try {
+    const dir = UPD_DIR(); const curFile = path.join(dir, 'current.json');
+    if (ofs.existsSync(curFile)) {
+      const cur = JSON.parse(ofs.readFileSync(curFile, 'utf8'));
+      if (cur.version === APP_VERSION && !cur.ok) { cur.ok = true; ofs.writeFileSync(curFile, JSON.stringify(cur)); }
+      for (const f of ofs.readdirSync(dir)) if ((/^app-.*\.asar$/.test(f) && f !== cur.file) || /^Feladatok-Setup-.*\.exe$/.test(f)) ofs.rmSync(path.join(dir, f), { force: true });
+    }
+  } catch (_) {}
+}
+// ha leállításkor kész asar-frissítés vár, a következő indításkor az induljon
+app.on('will-quit', () => { if (updateState.status === 'ready' && updateState.kind === 'asar') { try { activateAsar(); } catch (_) {} } });
+
 function setupUpdater() {
-  if (!autoUpdater || !app.isPackaged) return;
-  autoUpdater.autoDownload = true;
-  autoUpdater.autoInstallOnAppQuit = true;
-  autoUpdater.on('checking-for-update', () => { if (updateState.status !== 'ready') { updateState = { status: 'checking' }; sendUpdate(); } });
-  autoUpdater.on('update-available', info => { updateState = { status: 'downloading', version: info.version, progress: 0 }; sendUpdate(); });
-  autoUpdater.on('update-not-available', () => { updateState = { status: 'latest', checkedAt: Date.now() }; sendUpdate(); });
-  autoUpdater.on('download-progress', p => { updateState.progress = Math.round(p.percent || 0); sendUpdate(); });
-  autoUpdater.on('update-downloaded', info => {
-    const notes = typeof info.releaseNotes === 'string' ? info.releaseNotes : Array.isArray(info.releaseNotes) ? info.releaseNotes.map(n => n.note).join('\n') : '';
-    updateState = { status: 'ready', version: info.version, notes };
-    sendUpdate();
-    if (!win || win.isDestroyed() || !win.isVisible()) { installUpdate(); return; } // tálcán fut → csendben frissít
-    notify(`Új verzió kész: v${info.version}`, 'Az appban a „Frissítés most” gombbal azonnal, különben a következő újraindításkor frissül.');
-  });
-  autoUpdater.on('error', e => { if (updateState.status !== 'ready') { updateState = { status: 'error', error: String(e?.message || e).split('\n')[0] }; sendUpdate(); } });
-  const check = () => autoUpdater.checkForUpdates().catch(() => {});
-  setTimeout(check, 8000);
-  setInterval(check, 2 * 3600e3);
-  ipcMain.removeHandler('update:check');
-  ipcMain.handle('update:check', () => { check(); return true; });
+  if (!app.isPackaged) return;
+  setTimeout(checkUpdate, 8000);
+  setInterval(checkUpdate, 2 * 3600e3);
+  powerMonitor.on('resume', () => setTimeout(checkUpdate, 15000));
 }
 
 // ---------- IPC ----------
-ipcMain.handle('update:get', () => ({ ...updateState, current: app.getVersion() }));
-ipcMain.handle('update:check', () => false);
-ipcMain.handle('update:install', () => { if (updateState.status === 'ready') installUpdate(); return true; });
+ipcMain.handle('update:get', () => ({ ...updateState, current: APP_VERSION }));
+ipcMain.handle('update:check', () => { if (!app.isPackaged) return false; checkUpdate(); return true; });
+ipcMain.handle('update:install', () => { applyUpdate(); return true; });
 ipcMain.handle('app:whatsnew', () => {
-  const v = app.getVersion(), prev = data.settings.lastVersion;
+  const v = APP_VERSION, prev = data.settings.lastVersion;
   if (prev === v) return null;
   data.settings.lastVersion = v; saveData();
   return prev ? { from: prev, to: v } : null;

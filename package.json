@@ -3,14 +3,14 @@
   "productName": "Feladatok",
   "version": "1.2.0",
   "description": "Napi feladatkezelő – Fő feladat / Napi feladat / Kiosztott munka",
-  "main": "main.js",
+  "main": "boot.js",
   "author": "Bajdó",
   "license": "UNLICENSED",
   "dependencies": {
-    "electron-updater": "^6.6.2",
     "hunspell-asm": "4.0.2"
   },
   "devDependencies": {
+    "@electron/asar": "^4.3.2",
     "electron": "45.3.2",
     "electron-builder": "^26.0.12",
     "resedit": "^3.1.0"
@@ -26,6 +26,7 @@
       "buildResources": "build"
     },
     "files": [
+      "boot.js",
       "main.js",
       "preload.js",
       "renderer.js",
@@ -36,9 +37,6 @@
       "fonts/**",
       "assets/**",
       "package.json"
-    ],
-    "asarUnpack": [
-      "assets/dict/**"
     ],
     "afterPack": "./afterPack.cjs",
     "electronLanguages": [
@@ -73,13 +71,6 @@
       "artifactName": "Feladatok-Setup.exe",
       "language": "1038"
     },
-    "publish": [
-      {
-        "provider": "github",
-        "owner": "BajdoTT-original",
-        "repo": "feladatok",
-        "releaseType": "release"
-      }
-    ]
+    "compression": "maximum"
   }
 }

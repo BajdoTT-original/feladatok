@@ -16,5 +16,7 @@ exports.default = async ctx => {
   vi.outputToResourceEntries(res.entries); res.outputResource(exe);
   fs.writeFileSync(exePath, Buffer.from(exe.generate()));
   fs.rmSync(path.join(ctx.appOutDir, 'resources', 'default_app.asar'), { force: true });
+  // WebGPU/Vulkan szoftveres részek – az appnak nem kellenek, így a telepítő 100 MB alá fér
+  for (const f of ['dxcompiler.dll', 'dxil.dll', 'vk_swiftshader.dll', 'vk_swiftshader_icd.json', 'vulkan-1.dll']) fs.rmSync(path.join(ctx.appOutDir, f), { force: true });
   console.log('  • afterPack: ikon + verzió beírva', v.join('.'));
 };
